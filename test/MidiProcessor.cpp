@@ -359,7 +359,7 @@ TEST_CASE("MidiProcessor with transport") {
                                                "1000: Note on F3 Velocity 103 Channel 4\n"
                                                "1250: Note off C3 Velocity 0 Channel 1\n"
                                                "1250: Note off F3 Velocity 0 Channel 4\n"
-                                               "1499: Note on D3 Velocity 101 Channel 2\n"
+                                               "1500: Note on D3 Velocity 101 Channel 2\n"
                                                "1749: Note off D3 Velocity 0 Channel 2\n");
     }
 }

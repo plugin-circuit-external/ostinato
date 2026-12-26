@@ -56,7 +56,7 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
         } else {
             if (recorderStatus == Recorder::Inactive) { // start recording
                 stopPlaying(midiOut, 0);
-                pressedNotes.clear();
+                pressedNotes.clearQuick();
                 cycleOn = false;
                 sustainOn = false;
                 state.playing = false;
@@ -93,7 +93,7 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
             sustainOn = true;
         } else if (msg.isSustainPedalOff()) {
             sustainOn = false;
-            pressedNotes.clear();
+            pressedNotes.clearQuick();
         } else {
             midiOut.addEvent(msg, metadata.samplePosition);
         }
@@ -121,7 +121,7 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
     if (transportOn) {
         if (posInfo.ppqPosition <= prevPpqPos && cycleOn) { // jumped back, so we may be looping
             // move scheduled release/play times back relative to their expected nextPpqPos
-            releasePpqPos -= nextPpqPos - posInfo.ppqPosition;
+            if (releasePpqPos != NO_RELEASE) releasePpqPos -= nextPpqPos - posInfo.ppqPosition;
             nextStepPpqPos -= nextPpqPos - posInfo.ppqPosition;
             DBG("looping back to " << posInfo.ppqPosition << " ppq, moved next step to " << nextStepPpqPos << " ppq");
         } else if (cycleOn) {
@@ -148,7 +148,7 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
             if (transportOn) {
                 ppqPosPerStep = getPpqPosPerStep(state);
                 nextStepPpqPos = roundStartPpqPos(posInfo.ppqPosition, ppqPosPerStep);
-                releasePpqPos = -1;
+                releasePpqPos = NO_RELEASE;
                 // don't calculate in samples, since tempo may change
                 DBG("first step at " << nextStepPpqPos << " ppq, " << pressedNotes.size() << " pressed notes");
             } else {
@@ -177,12 +177,12 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
         // see if we're releasing a step within this block
         int releaseSampleOffsetWithinBlock = -1;
         if (transportOn) {
-            if (releasePpqPos != -1) {
-                if (releasePpqPos < nextPpqPos) {
+            if (releasePpqPos != NO_RELEASE) {
+                if (releasePpqPos < nextPpqPos - ROUNDING) {
                     double ppqOffset = juce::jmax(releasePpqPos - posInfo.ppqPosition, 0.0);
                     releaseSampleOffsetWithinBlock = static_cast<int>(std::floor(
                             numSamples * (ppqOffset / ppqPerBlock)));
-                    releasePpqPos = -1;
+                    releasePpqPos = NO_RELEASE;
                 }
             }
         } else {
@@ -205,7 +205,7 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
         // see if we're playing a step within this block
         int playSampleOffsetWithinBlock = -1;
         if (transportOn) {
-            if (nextStepPpqPos < nextPpqPos) {
+            if (nextStepPpqPos < nextPpqPos - ROUNDING) {
                 double ppqOffset = juce::jmax(nextStepPpqPos - posInfo.ppqPosition, 0.0);
                 playSampleOffsetWithinBlock = static_cast<int>(std::floor(numSamples * (ppqOffset / ppqPerBlock)));
             }
@@ -418,6 +418,7 @@ double MidiProcessor::getPpqPosPerStep(State &state) {
 
 double MidiProcessor::roundStartPpqPos(double scheduledPpqPos, double ppqPosPerStep) {
     double offsetWithinStep = std::fmod(scheduledPpqPos, ppqPosPerStep);
+    if (offsetWithinStep < 0) offsetWithinStep += ppqPosPerStep; // the host counts in
     double prevStepPpqPos = scheduledPpqPos - offsetWithinStep;
     double nextStepPpqPos = prevStepPpqPos + ppqPosPerStep;
     return offsetWithinStep < constants::START_DELAY_ALLOWANCE ? prevStepPpqPos : nextStepPpqPos;
@@ -425,6 +426,7 @@ double MidiProcessor::roundStartPpqPos(double scheduledPpqPos, double ppqPosPerS
 
 double MidiProcessor::roundNextPpqPos(double scheduledPpqPos, double ppqPosPerStep) {
     double offsetWithinStep = std::fmod(scheduledPpqPos, ppqPosPerStep);
+    if (offsetWithinStep < 0) offsetWithinStep += ppqPosPerStep; // the host counts in
     double prevStepPpqPos = scheduledPpqPos - offsetWithinStep;
     double nextStepPpqPos = prevStepPpqPos + ppqPosPerStep;
     double nextStepDiff = nextStepPpqPos - scheduledPpqPos;

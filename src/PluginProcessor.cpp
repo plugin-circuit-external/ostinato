@@ -119,9 +119,10 @@ juce::AudioPlayHead::CurrentPositionInfo PluginProcessor::updateCurrentTimeInfoF
 
         if (ph->getCurrentPosition(result)) {
             const auto position = ph->getPosition();
-            if (!position || !position->getPpqPosition().hasValue()) // can't follow a transport without a position
+            // can't follow a transport without a position, and steps get lost in huge ones
+            if (!position || !(std::abs(position->getPpqPosition().orFallback(1e9)) < 1e9))
                 result.isPlaying = result.isRecording = false;
-            if (result.bpm <= 0)
+            if (!(result.bpm > 0 && result.bpm < 1e5))
                 result.bpm = 120;
             return result;
         }

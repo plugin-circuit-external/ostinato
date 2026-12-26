@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_core/juce_core.h>
+#include <limits>
 
 #include "SpinLockedPosInfo.h"
 #include "MidiValue.h"
@@ -72,7 +73,9 @@ private:
     double nextPpqPos = 0.0; // predicted, in case we jump back in time
     bool tieActive = false;
 
-    double releasePpqPos = 0.0; // if transport running, ppq from start
+    static constexpr double ROUNDING = 1e-6; // what lies exactly at the end of a block belongs to the next one
+    static constexpr double NO_RELEASE = std::numeric_limits<double>::max(); // positions can be negative
+    double releasePpqPos = NO_RELEASE; // if transport running, ppq from start
     double nextStepPpqPos = 0.0; // if transport running, ppq from start
 
     int samplesUntilRelease = 0; // if transport not running, samples left in current note
