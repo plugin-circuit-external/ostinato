@@ -20,7 +20,7 @@ FontAwesome::getIcon(bool solid, const juce::String &charCode, float size, juce:
 
     juce::Font fontAwesome = solid ? getSolidFont() : getRegularFont();
     fontAwesome.setHeight((float) scaledSize);
-    scaledSize = std::max(fontAwesome.getStringWidth(charCode), scaledSize);
+    scaledSize = std::max(juce::GlyphArrangement::getStringWidthInt(fontAwesome, charCode), scaledSize);
 
     canvas = juce::Image(juce::Image::PixelFormat::ARGB, scaledSize, scaledSize, true);
     juce::Graphics g(canvas);
