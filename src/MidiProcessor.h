@@ -30,6 +30,8 @@ public:
 private:
     void stopPlaying(juce::MidiBuffer &midiOut, int offset);
 
+    void stopSustained(juce::MidiBuffer &midiOut, int offset);
+
     void performReset(juce::MidiBuffer &midiOut);
 
     void getCurrentStep();
@@ -60,9 +62,10 @@ private:
     State &state;
     double sampleRate = 0.0;
 
-    juce::SortedSet<MidiValue> pressedNotes;
-    juce::SortedSet<MidiValue> playingNotes;
-    juce::SortedSet<MidiValue> recordedNotes; // keys held while recording, which are passed on
+    MidiValues pressedNotes;
+    MidiValues playingNotes;
+    MidiValues recordedNotes; // keys held while recording, which are passed on
+    MidiValues sustainedNotes; // of these and unknown ones: released while the pedal is down
     std::atomic<bool> resetPending{false};
 
     bool cycleOn = false;

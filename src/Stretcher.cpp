@@ -194,6 +194,10 @@ void Stretcher::updateStretchedStep(int stepNum, CurrentStep &outStep) {
 
     auto curStepX = static_cast<double>(stepNum);
 
+    // When the number of steps or keys has just changed, prev and next can lie on the same place, or both on one side of this step
+    const double distance = next.x - prev.x;
+    const double position = distance == 0 ? 0 : (curStepX - prev.x) / distance;
+
     // with origNumVoices = 3 and numVoices = 5:
     // origVoiceSize = 2
     // prev: new:  next:     prev: new:  next:  prevY: curY:
@@ -213,18 +217,15 @@ void Stretcher::updateStretchedStep(int stepNum, CurrentStep &outStep) {
         double prevVoiceY = prev.activeVoicesY[lineNum];
         double nextVoiceY =
                 lineNum < static_cast<size_t>(next.numActiveVoices) ? next.activeVoicesY[lineNum] : prevVoiceY;
-        double slope = (nextVoiceY - prevVoiceY) / (next.x - prev.x);
-        double curVoiceY = prevVoiceY + slope * (curStepX - prev.x);
+        double curVoiceY = prevVoiceY + (nextVoiceY - prevVoiceY) * position;
         DBG("  voice " << curVoiceY << " (orig: " << prevVoiceY << "-" << nextVoiceY << ")");
-        int voiceNum = std::min(static_cast<int>(std::round(curVoiceY)), numVoices - 1);
+        int voiceNum = static_cast<int>(juce::jlimit(0.0, static_cast<double>(numVoices - 1), std::round(curVoiceY)));
         outStep.voices[static_cast<size_t>(voiceNum)] = true;
     }
 
-    double lengthSlope = (next.length - prev.length) / (next.x - prev.x);
-    outStep.length = prev.length + lengthSlope * (curStepX - prev.x);
-
-    double volSlope = (next.volume - prev.volume) / (next.x - prev.x);
-    outStep.volume = prev.volume + volSlope * (curStepX - prev.x);
+    // a negative length would end the note before it starts
+    outStep.length = juce::jlimit(0.0, 1.0, prev.length + (next.length - prev.length) * position);
+    outStep.volume = juce::jlimit(0.0, 1.0, prev.volume + (next.volume - prev.volume) * position);
 
     outStep.octave = prev.octave;
     outStep.power = true;

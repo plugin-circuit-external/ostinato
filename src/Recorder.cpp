@@ -27,7 +27,7 @@ void Recorder::resetStatus() {
 void Recorder::handleRecordButtonOn() {
     if (recording == Active) return;
     DBG("start recording");
-    notesInCurrentStep.clear();
+    notesInCurrentStep.clearQuick();
     samplesUntilStepFinalized = -1;
     recording = Active;
     numSteps = 0;
@@ -92,7 +92,7 @@ void Recorder::finalizeStep(bool allowEmpty) {
     DBG("finalize step " << numSteps);
     notesInSteps[static_cast<size_t>(numSteps)] = notesInCurrentStep;
     numSteps++;
-    notesInCurrentStep.clear();
+    notesInCurrentStep.clearQuick();
     if (numSteps == constants::MAX_STEPS) {
         DBG("ran out of steps");
         recording = RanOutOfSteps;
@@ -103,7 +103,7 @@ void Recorder::finalizeStep(bool allowEmpty) {
 
 UpdatedSteps Recorder::getUpdatedSteps() {
     UpdatedSteps steps{};
-    juce::SortedSet<int> voices;
+    FixedSortedSet<int, 128> voices;
     steps.numSteps = numSteps;
     for (size_t stepNum = 0; stepNum < static_cast<size_t>(steps.numSteps); stepNum++) {
         DBG("step " << stepNum);

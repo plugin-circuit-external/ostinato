@@ -12,7 +12,8 @@ public:
     enum Status {
         Active, RanOutOfSteps, Inactive
     };
-    typedef std::array<juce::SortedSet<MidiValue>, constants::MAX_STEPS> NotesInSteps;
+    typedef FixedSortedSet<MidiValue, 128> NotesInStep;
+    typedef std::array<NotesInStep, constants::MAX_STEPS> NotesInSteps;
 
     explicit Recorder(State &_state);
 
@@ -43,7 +44,7 @@ private:
 
     Recorder::Status recording = Inactive;
 
-    juce::SortedSet<MidiValue> notesInCurrentStep;
+    NotesInStep notesInCurrentStep;
     int samplesUntilStepFinalized = -1;
 
     NotesInSteps notesInSteps;

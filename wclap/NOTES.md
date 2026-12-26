@@ -24,10 +24,12 @@ In the engine:
 - Steps play at positions below 0, while the host counts in, and one exactly at the end of a block belongs to the next block.
   Rounding could put it a sample early, which one of the original's tests expected; it has the exact position now.
 - After a jump ahead it goes on from there. It played all steps in between at once.
-- Stretching with one step or one voice divided by zero, and more steps while playing made the original crash.
+- Stretching with one step or one voice divided by zero. After a change of the steps or keys it could write outside the voices, which made
+  the original crash, or end a note before it started, so that it kept sounding.
+- A key held while recording ends and released with the pedal down gets its note off when the pedal goes up. It got none.
 - Held notes are sorted by note, then channel. The comparison contradicted itself with more than one channel.
 - Without a position or tempo from the host it plays as when the song is stopped, at 120.
-- The audio thread doesn't free the list of held keys. Recording still allocates, as in the original.
+- The audio thread doesn't allocate, also while recording.
 
 In the editor:
 

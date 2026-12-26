@@ -8,15 +8,12 @@ void MidiProcessor::prepareToPlay(double _sampleRate, int _maximumExpectedSample
     sampleRate = _sampleRate;
     recorder.prepareToPlay(_sampleRate, _maximumExpectedSamplesPerBlock);
 
-    pressedNotes.ensureStorageAllocated(128);
-    playingNotes.ensureStorageAllocated(128);
-    recordedNotes.ensureStorageAllocated(128);
-
     reset();
 }
 
 void MidiProcessor::performReset(juce::MidiBuffer &midiOut) {
     stopPlaying(midiOut, 0);
+    stopSustained(midiOut, 0);
     for (auto const &noteValue: recordedNotes) {
         midiOut.addEvent(juce::MidiMessage::noteOff(noteValue.channel, noteValue.note), 0);
     }
@@ -41,6 +38,13 @@ void MidiProcessor::stopPlaying(juce::MidiBuffer &midiOut, int offset) {
     playingNotes.clearQuick();
 }
 
+void MidiProcessor::stopSustained(juce::MidiBuffer &midiOut, int offset) {
+    for (auto const &noteValue: sustainedNotes) {
+        midiOut.addEvent(juce::MidiMessage::noteOff(noteValue.channel, noteValue.note), offset);
+    }
+    sustainedNotes.clearQuick();
+}
+
 void
 MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffer &midiOut,
                        const juce::AudioPlayHead::CurrentPositionInfo &posInfo) {
@@ -56,6 +60,7 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
         } else {
             if (recorderStatus == Recorder::Inactive) { // start recording
                 stopPlaying(midiOut, 0);
+                stopSustained(midiOut, 0);
                 pressedNotes.clearQuick();
                 cycleOn = false;
                 sustainOn = false;
@@ -88,12 +93,17 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
                 // need to pass note-offs for when recording ends with a held note,
                 // and when we're bypassed with held notes, then un-bypassed and you need to clear a stuck note.
                 midiOut.addEvent(msg, metadata.samplePosition);
+            } else if (recordedNotes.contains(noteValue) || !pressedNotes.contains(noteValue)) {
+                // the same notes, but not before the pedal goes up
+                recordedNotes.removeValue(noteValue);
+                sustainedNotes.add(noteValue);
             }
         } else if (msg.isSustainPedalOn()) {
             sustainOn = true;
         } else if (msg.isSustainPedalOff()) {
             sustainOn = false;
             pressedNotes.clearQuick();
+            stopSustained(midiOut, metadata.samplePosition);
         } else {
             midiOut.addEvent(msg, metadata.samplePosition);
         }

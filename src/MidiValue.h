@@ -1,5 +1,7 @@
 #pragma once
 
+#include "FixedSortedSet.h"
+
 struct MidiValue {
     int note, channel, vel;
 
@@ -11,3 +13,6 @@ struct MidiValue {
 
     bool operator>=(const MidiValue &r) const { return !(*this < r); }
 };
+
+// Every key on every channel
+using MidiValues = FixedSortedSet<MidiValue, 16 * 128>;
