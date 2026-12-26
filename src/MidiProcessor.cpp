@@ -8,8 +8,20 @@ void MidiProcessor::prepareToPlay(double _sampleRate, int _maximumExpectedSample
     sampleRate = _sampleRate;
     recorder.prepareToPlay(_sampleRate, _maximumExpectedSamplesPerBlock);
 
-    pressedNotes.clear();
-    playingNotes.clear();
+    pressedNotes.ensureStorageAllocated(128);
+    playingNotes.ensureStorageAllocated(128);
+    recordedNotes.ensureStorageAllocated(128);
+
+    reset();
+}
+
+void MidiProcessor::performReset(juce::MidiBuffer &midiOut) {
+    stopPlaying(midiOut, 0);
+    for (auto const &noteValue: recordedNotes) {
+        midiOut.addEvent(juce::MidiMessage::noteOff(noteValue.channel, noteValue.note), 0);
+    }
+    recordedNotes.clearQuick();
+    pressedNotes.clearQuick();
 
     cycleOn = false;
     transportOn = false;
@@ -19,18 +31,23 @@ void MidiProcessor::prepareToPlay(double _sampleRate, int _maximumExpectedSample
     nextStepNum = 0;
     tieActive = false;
     stretchStepsActive = false;
+    state.playing = false;
 }
 
 void MidiProcessor::stopPlaying(juce::MidiBuffer &midiOut, int offset) {
     for (auto const &noteValue: playingNotes) {
         midiOut.addEvent(juce::MidiMessage::noteOff(noteValue.channel, noteValue.note), offset);
     }
-    playingNotes.clear();
+    playingNotes.clearQuick();
 }
 
 void
 MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffer &midiOut,
                        const juce::AudioPlayHead::CurrentPositionInfo &posInfo) {
+    if (resetPending.exchange(false)) {
+        performReset(midiOut);
+    }
+
     Recorder::Status recorderStatus = recorder.getStatus();
     if (state.recordButton) {
         if (recorderStatus == Recorder::RanOutOfSteps) { // stop recording
@@ -44,6 +61,11 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
                 sustainOn = false;
                 state.playing = false;
                 recorder.handleRecordButtonOn();
+            }
+            for (const auto metadata: midiIn) {
+                const auto msg = metadata.getMessage();
+                if (msg.isNoteOn()) recordedNotes.add({msg.getNoteNumber(), msg.getChannel(), msg.getVelocity()});
+                if (msg.isNoteOff()) recordedNotes.removeValue({msg.getNoteNumber(), msg.getChannel(), 0});
             }
             recorder.process(numSamples, midiIn, midiOut, posInfo);
             return;
@@ -62,6 +84,7 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
         } else if (msg.isNoteOff()) {
             if (!sustainOn) {
                 pressedNotes.removeValue(noteValue);
+                recordedNotes.removeValue(noteValue);
                 // need to pass note-offs for when recording ends with a held note,
                 // and when we're bypassed with held notes, then un-bypassed and you need to clear a stuck note.
                 midiOut.addEvent(msg, metadata.samplePosition);
@@ -101,6 +124,11 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
             releasePpqPos -= nextPpqPos - posInfo.ppqPosition;
             nextStepPpqPos -= nextPpqPos - posInfo.ppqPosition;
             DBG("looping back to " << posInfo.ppqPosition << " ppq, moved next step to " << nextStepPpqPos << " ppq");
+        } else if (cycleOn) {
+            const double step = getPpqPosPerStep(state);
+            if (nextStepPpqPos + step <= posInfo.ppqPosition) { // jumped ahead, don't play what lies in between
+                nextStepPpqPos = roundStartPpqPos(posInfo.ppqPosition, step);
+            }
         }
 
         prevPpqPos = posInfo.ppqPosition;
@@ -140,7 +168,10 @@ MidiProcessor::process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffe
         }
     }
 
-    if (!cycleOn) return;
+    if (!cycleOn) {
+        stopPlaying(midiOut, 0); // nothing is left to release them later
+        return;
+    }
 
     while (true) {
         // see if we're releasing a step within this block

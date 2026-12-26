@@ -5,7 +5,6 @@
 #include "MidiProcessor.h"
 #include "SpinLockedPosInfo.h"
 #include "State.h"
-#include "Components/StepStrip.h"
 #include "Constants.h"
 #include "MessageReader.h"
 
@@ -16,6 +15,8 @@ public:
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
 
     void releaseResources() override;
+
+    void reset() override;
 
     bool isBusesLayoutSupported(const BusesLayout &layouts) const override;
 
@@ -50,6 +51,8 @@ public:
     void setStateInformation(const void *data, int sizeInBytes) override;
 
     juce::AudioPlayHead::CurrentPositionInfo updateCurrentTimeInfoFromHost();
+
+    State &getState() { return state; }
 
 public:
     SpinLockedPosInfo lastPosInfo;

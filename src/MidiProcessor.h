@@ -19,12 +19,17 @@ public:
 
     void prepareToPlay(double sampleRate, int);
 
+    // Can be called on any thread. The next block ends all notes and starts afresh.
+    void reset() { resetPending = true; }
+
     void
     process(int numSamples, juce::MidiBuffer &midiIn, juce::MidiBuffer &midiOut,
             const juce::AudioPlayHead::CurrentPositionInfo &posInfo);
 
 private:
     void stopPlaying(juce::MidiBuffer &midiOut, int offset);
+
+    void performReset(juce::MidiBuffer &midiOut);
 
     void getCurrentStep();
 
@@ -56,6 +61,8 @@ private:
 
     juce::SortedSet<MidiValue> pressedNotes;
     juce::SortedSet<MidiValue> playingNotes;
+    juce::SortedSet<MidiValue> recordedNotes; // keys held while recording, which are passed on
+    std::atomic<bool> resetPending{false};
 
     bool cycleOn = false;
     bool transportOn = false;

@@ -37,6 +37,7 @@ State::State(juce::AudioProcessorValueTreeState &p) : parameters(p) {
 }
 
 void State::resetToDefaults() {
+    const juce::ScopedValueSetter<bool> scope(loading, true);
     *(stepsParameter) = 3; // index
     *(voicesParameter) = 3; // index
     *(rateParameter) = 3; // index
@@ -226,16 +227,22 @@ std::unique_ptr<juce::XmlElement> State::exportSettingsToXml() {
     return std::make_unique<juce::XmlElement>(xml);
 }
 
-void State::importSettingsFromXml(juce::XmlDocument xmlDoc) {
-    resetToDefaults();
+static float getFraction(const juce::XmlElement &step, const char *name) {
+    const double value = step.getDoubleAttribute(name, 0.0);
+    return std::isfinite(value) ? static_cast<float>(juce::jlimit(0.0, 1.0, value)) : 0.0f;
+}
 
+void State::importSettingsFromXml(juce::XmlDocument xmlDoc) {
     std::unique_ptr<juce::XmlElement> xml(xmlDoc.getDocumentElement());
     if (xml == nullptr) return;
     if (!xml->hasTagName("ostinato")) return;
 
-    int numSteps = std::min(constants::MAX_STEPS, xml->getIntAttribute("steps", 1));
+    const juce::ScopedValueSetter<bool> scope(loading, true);
+    resetToDefaults();
+
+    int numSteps = juce::jlimit(1, constants::MAX_STEPS, xml->getIntAttribute("steps", 1));
     *(stepsParameter) = numSteps - 1; // index
-    int numVoices = std::min(constants::MAX_VOICES, xml->getIntAttribute("voices", 1));
+    int numVoices = juce::jlimit(1, constants::MAX_VOICES, xml->getIntAttribute("voices", 1));
     *(voicesParameter) = numVoices - 1; // index
     *(rateParameter) = std::max(0, rateParameter->getAllValueStrings().indexOf(xml->getStringAttribute("rate")));
     *(rateTypeParameter) = std::max(0, rateTypeParameter->getAllValueStrings().indexOf(xml->getStringAttribute("rateType")));
@@ -248,14 +255,15 @@ void State::importSettingsFromXml(juce::XmlDocument xmlDoc) {
     size_t _stepNum = 0;
     for (auto* step : xml->getChildIterator()) {
         if (!step->hasTagName("step")) continue;
+        if (_stepNum == stepState.size()) break;
         juce::String voicesStr = step->getStringAttribute("voices", "0");
         for (int voice = 0; voice < std::min(voicesStr.length(), numVoices); voice++) {
             *(stepState[_stepNum].voiceParameters[static_cast<size_t>(voice)]) = voicesStr[voice] == '1';
         }
         *(stepState[_stepNum].octaveParameter) = -(step->getIntAttribute("octave", 0)) + constants::MAX_OCTAVES; // index
-        *(stepState[_stepNum].lengthParameter) = static_cast<float>(step->getDoubleAttribute("length", 0.0));
+        *(stepState[_stepNum].lengthParameter) = getFraction(*step, "length");
         *(stepState[_stepNum].tieParameter) = step->getBoolAttribute("tie", false);
-        *(stepState[_stepNum].volParameter) = static_cast<float>(step->getDoubleAttribute("vol", 0.0));
+        *(stepState[_stepNum].volParameter) = getFraction(*step, "vol");
         *(stepState[_stepNum].powerParameter) = step->getBoolAttribute("power", true);
         _stepNum++;
     }

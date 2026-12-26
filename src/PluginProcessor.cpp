@@ -1,13 +1,19 @@
 #include <vector>
 
 #include "PluginProcessor.h"
+#if !OSTINATO_HEADLESS
 #include "Components/PluginEditor.h"
+#endif
 #include "ParametersFactory.h"
 
 PluginProcessor::PluginProcessor()
+#if OSTINATO_HEADLESS
+        : AudioProcessor(BusesProperties()), // some hosts want audio, but it is silent
+#else
         : AudioProcessor(BusesProperties()
                                  .withInput("Input", juce::AudioChannelSet::stereo(), true)
                                  .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+#endif
           parameters(*this, nullptr, juce::Identifier("Ostinato"), ParametersFactory::create()) {
 }
 
@@ -50,12 +56,18 @@ void PluginProcessor::changeProgramName(int, const juce::String &) {
 }
 
 void PluginProcessor::prepareToPlay(double sampleRate, int maximumExpectedSamplesPerBlock) {
+    midiOut.ensureSize(32768);
     midiProcessor.prepareToPlay(sampleRate, maximumExpectedSamplesPerBlock);
     messageReader.startTimer(100);
 }
 
 void PluginProcessor::releaseResources() {
     messageReader.stopTimer();
+    midiProcessor.reset();
+}
+
+void PluginProcessor::reset() {
+    midiProcessor.reset();
 }
 
 bool PluginProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const {
@@ -80,7 +92,11 @@ bool PluginProcessor::hasEditor() const {
 }
 
 juce::AudioProcessorEditor *PluginProcessor::createEditor() {
+#if OSTINATO_HEADLESS
+    return nullptr;
+#else
     return new PluginEditor(*this, state);
+#endif
 }
 
 void PluginProcessor::getStateInformation(juce::MemoryBlock &destData) {
@@ -101,8 +117,14 @@ juce::AudioPlayHead::CurrentPositionInfo PluginProcessor::updateCurrentTimeInfoF
     if (auto *ph = getPlayHead()) {
         juce::AudioPlayHead::CurrentPositionInfo result{};
 
-        if (ph->getCurrentPosition(result))
+        if (ph->getCurrentPosition(result)) {
+            const auto position = ph->getPosition();
+            if (!position || !position->getPpqPosition().hasValue()) // can't follow a transport without a position
+                result.isPlaying = result.isRecording = false;
+            if (result.bpm <= 0)
+                result.bpm = 120;
             return result;
+        }
     }
 
     // If the host fails to provide the current time, we'll just use default values

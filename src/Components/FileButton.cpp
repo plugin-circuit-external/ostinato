@@ -12,7 +12,9 @@ void FileButton::showFileMenu() {
     juce::PopupMenu menu;
     menu.setLookAndFeel(&getLookAndFeel());
     menu.addItem(1, juce::CharPointer_UTF8("Save Preset\u2026"));
+#if !JUCE_WASM // the folder is in the plugin's memory
     menu.addItem(2, "Open Presets Folder");
+#endif
     menu.addItem(3, juce::CharPointer_UTF8("Export Settings\u2026"));
     menu.addItem(4, juce::CharPointer_UTF8("Import Settings\u2026"));
     menu.addSeparator();
@@ -62,11 +64,27 @@ void FileButton::saveDialogClosedCallback(int result, FileButton* component) {
     aw.exitModalState(result);
     aw.setVisible(false);
     if (result != 1) return;
-    component->lastPresetName = aw.getTextEditorContents("presetName");
-    auto fileName = juce::File::createLegalFileName(component->lastPresetName + ".xml");
+    auto name = aw.getTextEditorContents("presetName").removeCharacters("\\/:*?\"<>|\r\n\t")
+        .substring(0, 200).trimCharactersAtStart(" ~.").trimEnd();
+    if (name.isEmpty()) return;
     auto presetsDir = component->getPresetsDir();
     if (!presetsDir.exists() && !presetsDir.createDirectory().wasOk()) return;
-    component->state.saveToFile(presetsDir.getChildFile(fileName));
+    auto file = presetsDir.getChildFile(name + ".xml");
+    if (!file.existsAsFile()) {
+        component->savePreset(file);
+        return;
+    }
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, "Save Preset",
+        "Replace the preset \"" + name + "\"?", "Replace", "Cancel", component,
+        juce::ModalCallbackFunction::create(
+            [button = juce::Component::SafePointer<FileButton>(component), file](int answer) {
+                if (answer == 1 && button != nullptr) button->savePreset(file);
+            }));
+}
+
+void FileButton::savePreset(const juce::File &file) {
+    lastPresetName = file.getFileNameWithoutExtension();
+    state.saveToFile(file);
 }
 
 void FileButton::showPresetsDir() {

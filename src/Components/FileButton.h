@@ -16,6 +16,8 @@ private:
 
     static void saveDialogClosedCallback(int result, FileButton* component);
 
+    void savePreset(const juce::File &file);
+
     void showPresetsDir();
 
     juce::File getPresetsDir();

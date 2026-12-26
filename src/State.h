@@ -11,6 +11,10 @@ class State {
 public:
     explicit State(juce::AudioProcessorValueTreeState &p);
 
+    // Set while many parameters are changed at once, so that the editor doesn't adjust some of them
+    // when others change (message thread only)
+    bool loading = false;
+
     void resetToDefaults();
 
     void shiftStepsLeft();

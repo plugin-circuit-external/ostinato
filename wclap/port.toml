@@ -1,0 +1,22 @@
+version = "0.0.13"
+title = "Ostinato"
+description = "Arpeggiator with a grid of steps and voices"
+authors = ["Jacob Weber"]
+license = "GPL-3.0-only"
+
+[upstream]
+repository = "https://github.com/jacobweber/ostinato"
+version = "0.0.13"
+commit = "449bd5355c64f662a2402adea9491a1bad59ac28"
+changes = "Built for WebAssembly, with the editor as a separate web module. Notes no longer hang when the host resets, a jump ahead doesn't play the steps in between, and loading a preset or state keeps its number of voices."
+
+[[component]]
+name = "Font Awesome Free: Solid and Regular"
+kind = "font"
+license = "OFL-1.1"
+url = "https://github.com/FortAwesome/Font-Awesome"
+revision = "6.0.0-beta3"
+copyright = ["Copyright (c) Font Awesome"]
+note = "the buttons; the icons themselves are CC BY 4.0"
+paths = ["media"]
+notice = ["wclap/licenses/font-awesome.txt", "kit:licenses/fonts/OFL-1.1.txt"]

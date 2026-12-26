@@ -88,7 +88,7 @@ Header::Header(State &_state, PluginProcessor &_processor) : state(_state), plug
     modeMenu.onChange = [this] {
         // shouldn't do this in UI
         int mode = state.modeParameter->getIndex();
-        if (mode == constants::modeChoices::Scale) {
+        if (mode == constants::modeChoices::Scale && !state.loading) {
             updateNumVoicesForScale();
             // TODO: disable stretch params
         }
@@ -108,6 +108,7 @@ Header::Header(State &_state, PluginProcessor &_processor) : state(_state), plug
     addChildComponent(scaleMenu);
     scaleAttachment = std::make_unique<ComboBoxAttachment>(state.parameters, "scale", scaleMenu);
     scaleMenu.onChange = [this] {
+        if (state.loading) return;
         // shouldn't do this in UI
         if (!changingScale) {
             int matchingChordScaleIndex = state.chordScaleParameter->getAllValueStrings().indexOf(state.scaleParameter->getCurrentValueAsText());
@@ -131,6 +132,7 @@ Header::Header(State &_state, PluginProcessor &_processor) : state(_state), plug
     addChildComponent(chordScaleMenu);
     chordScaleAttachment = std::make_unique<ComboBoxAttachment>(state.parameters, "chordScale", chordScaleMenu);
     chordScaleMenu.onChange = [this] {
+        if (state.loading) return;
         // shouldn't do this in UI
         if (!changingChordScale) {
             int matchingScaleIndex = state.scaleParameter->getAllValueStrings().indexOf(state.chordScaleParameter->getCurrentValueAsText());

@@ -85,11 +85,15 @@ void StepStrips::refreshActiveStep() {
                 if (static_cast<size_t>(oldStepNum) < strips.size()) {
                     strips[static_cast<size_t>(oldStepNum)]->refreshActiveLight();
                 }
-                strips[static_cast<size_t>(state.stepNum)]->refreshActiveLight();
+                if (static_cast<size_t>(state.stepNum) < strips.size()) {
+                    strips[static_cast<size_t>(state.stepNum)]->refreshActiveLight();
+                }
                 oldStepNum = state.stepNum;
             }
         } else { // start
-            strips[static_cast<size_t>(state.stepNum)]->refreshActiveLight();
+            if (static_cast<size_t>(state.stepNum) < strips.size()) {
+                strips[static_cast<size_t>(state.stepNum)]->refreshActiveLight();
+            }
             oldPlaying = state.playing;
             oldStepNum = state.stepNum;
         }

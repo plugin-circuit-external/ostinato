@@ -36,7 +36,7 @@ void Stretcher::getStretchedVoices(State &state, int stepNum, int numHeldNotes, 
     int origNumVoices = state.voicesParameter->getIndex() + 1;
     int numVoices = std::min(numHeldNotes, MAX_ACTUAL_VOICES);
     double origVoiceSizeY =
-            numHeldNotes == 1 ? 1 : static_cast<double>(numVoices - 1) / static_cast<double>(origNumVoices - 1);
+            numHeldNotes == 1 || origNumVoices == 1 ? 1 : static_cast<double>(numVoices - 1) / static_cast<double>(origNumVoices - 1);
 
     outStep.numVoices = numVoices;
     for (size_t voiceNum = 0; voiceNum < static_cast<size_t>(numVoices); voiceNum++) {
@@ -101,6 +101,8 @@ void Stretcher::getNextStretchedStep(int numHeldNotes, CurrentStep &outStep) {
     int nextOrigStepNum = static_cast<int>((static_cast<double>(nextStepNum + 1) + roundingOffset) /
                                                     origStepSizeX);
 
+    nextOrigStepNum = std::min(nextOrigStepNum, origNumSteps);
+
     if (nextOrigStepNum > next.stepNum) { // passed the next original step, so recalc things
         prev = next;
         next.stepNum = nextOrigStepNum;
@@ -158,17 +160,18 @@ void Stretcher::recalcStretchInfo(int _numNotes, int _origNumSteps, int _origNum
 
     numVoices = std::min(numNotes, MAX_ACTUAL_VOICES);
     // we'll round up; extra steps will make it more accurate
-    numSteps = static_cast<int>(1 + std::ceil(
+    // a single voice has nothing to stretch
+    numSteps = origNumVoices == 1 ? origNumSteps : static_cast<int>(1 + std::ceil(
             static_cast<double>((origNumSteps - 1) * (numNotes - 1))
             / static_cast<double>(origNumVoices - 1)));
     // avoid dividing by 0 here and later
     origStepSizeX =
-            numNotes == 1 ? 1 : static_cast<double>(numSteps - 1) / static_cast<double>(origNumSteps - 1);
+            numNotes == 1 || origNumSteps == 1 ? 1 : static_cast<double>(numSteps - 1) / static_cast<double>(origNumSteps - 1);
     origVoiceSizeY =
-            numNotes == 1 ? 1 : static_cast<double>(numVoices - 1) / static_cast<double>(origNumVoices - 1);
+            numNotes == 1 || origNumVoices == 1 ? 1 : static_cast<double>(numVoices - 1) / static_cast<double>(origNumVoices - 1);
     roundingOffset = numSteps > origNumSteps ? origStepSizeX - 1 : origStepSizeX / 2;
 
-    bool skipLast = skipLastStepIfMatchesFirst && firstLastOrigStepsSame();
+    bool skipLast = skipLastStepIfMatchesFirst && origNumSteps > 1 && firstLastOrigStepsSame();
     if (skipLast) numSteps--;
     DBG("stretching " << origNumSteps << "x" << origNumVoices << " to " << numSteps << "x" << numVoices
                         << (skipLast ? " (skip last)" : ""));

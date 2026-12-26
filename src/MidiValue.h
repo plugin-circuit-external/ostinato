@@ -5,9 +5,9 @@ struct MidiValue {
 
     bool operator==(const MidiValue &r) const { return note == r.note && channel == r.channel; }
 
-    bool operator>(const MidiValue &r) const { return note > r.note || channel > r.channel; }
+    bool operator>(const MidiValue &r) const { return r < *this; }
 
-    bool operator<(const MidiValue &r) const { return !operator>=(r); }
+    bool operator<(const MidiValue &r) const { return note < r.note || (note == r.note && channel < r.channel); }
 
-    bool operator>=(const MidiValue &r) const { return note >= r.note && channel >= r.channel; }
+    bool operator>=(const MidiValue &r) const { return !(*this < r); }
 };
